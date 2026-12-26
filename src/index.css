@@ -1,0 +1,230 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  /* Brand Palette matched to PT Cakrawala Supplay Chain (CSC) Logo */
+  --color-csc-navy: #04244F;
+  --color-csc-navy-deep: #021836;
+  --color-csc-marine: #0B3B73;
+  --color-csc-cyan: #00B8D4;
+  --color-csc-cyan-bright: #00D4E0;
+  --color-csc-cyan-dark: #008FA8;
+  --color-csc-ice: #E6F7FA;
+  --color-csc-canvas: #F3F7FB;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #f3f7fb;
+    color: #0f2540;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Subtle hexagonal shield motif derived from the CSC company logo */
+.csc-hex-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='98' viewBox='0 0 56 98'%3E%3Cg fill='none' stroke='%2300D4E0' stroke-opacity='0.09' stroke-width='1'%3E%3Cpath d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66ZM28 100L0 84L0 50L28 34L56 50L56 84L28 100Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 56px 98px;
+}
+
+.csc-hex-canvas {
+  background-color: #f3f7fb;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='112' viewBox='0 0 64 112'%3E%3Cg fill='none' stroke='%2304244F' stroke-opacity='0.028' stroke-width='1'%3E%3Cpath d='M32 76L0 57L0 19L32 0L64 19L64 57L32 76ZM32 114L0 95L0 57L32 38L64 57L64 95L32 114Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 64px 112px;
+}
+
+/* Navy Executive KPI card echoing CSC hexagon shield & sweeping cyan bottom ribbon */
+.csc-card-navy {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(145deg, #093366 0%, #04244F 65%, #021836 100%);
+}
+
+.csc-card-navy::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='84' viewBox='0 0 48 84'%3E%3Cg fill='none' stroke='%2300D4E0' stroke-opacity='0.08' stroke-width='1'%3E%3Cpath d='M24 56L0 42L0 14L24 0L48 14L48 42L24 56ZM24 84L0 70L0 42L24 28L48 42L48 70L24 84Z'/%3E%3C/g%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
+.csc-card-navy::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3.5px;
+  background: linear-gradient(90deg, #04244F 0%, #00A8C6 50%, #00D4E0 100%);
+  pointer-events: none;
+}
+
+.csc-hex-icon {
+  clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+}
+
+/* Subtle bottom cyan ribbon line for headers & executive panels */
+.csc-ribbon-line {
+  background: linear-gradient(90deg, #04244F 0%, #0B3B73 35%, #00B8D4 78%, #00D4E0 100%);
+}
+
+/* Subtle animated light sweep for CSC Navy interactive cards */
+.csc-card-navy {
+  transition: box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease;
+}
+.csc-card-navy:hover {
+  box-shadow: 0 14px 28px -10px rgba(4, 36, 79, 0.36), 0 0 0 1px rgba(0, 212, 224, 0.32);
+}
+
+@keyframes csc-float-slow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.csc-float-slow {
+  animation: csc-float-slow 3.8s ease-in-out infinite;
+}
+
+@keyframes csc-icon-pop {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  28% {
+    transform: scale(0.78) rotate(-14deg);
+  }
+  62% {
+    transform: scale(1.26) rotate(10deg);
+  }
+  84% {
+    transform: scale(0.95) rotate(-4deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.csc-icon-bounce {
+  animation: csc-icon-pop 0.48s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+svg.lucide {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+button:hover svg.lucide,
+label:hover svg.lucide,
+a:hover svg.lucide {
+  transform: scale(1.1);
+}
+
+button:active svg.lucide,
+label:active svg.lucide,
+a:active svg.lucide {
+  transform: scale(0.84) rotate(-8deg);
+}
+
+@keyframes csc-orb-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.24;
+  }
+  50% {
+    transform: translate3d(18px, -16px, 0) scale(1.08);
+    opacity: 0.36;
+  }
+}
+
+.csc-orb-drift {
+  animation: csc-orb-drift 7.5s ease-in-out infinite;
+}
+
+@keyframes csc-sheen {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+
+.csc-btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.csc-btn-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(92, 225, 240, 0.28) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translateX(-120%) skewX(-18deg);
+  pointer-events: none;
+}
+
+.csc-btn-sheen:hover::after {
+  animation: csc-sheen 0.85s ease forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #bfd0e2;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #8aa6c4;
+}
+
+@media print {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+}

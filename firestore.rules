@@ -1,0 +1,933 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default-deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'pt.cakrawala.supplay.chain@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isExecutive() {
+      return isVerified() && (
+        request.auth.token.email in [
+          'pt.cakrawala.supplay.chain@gmail.com',
+          'lisuryasaputra1997@gmail.com',
+          'licandrasatria.official@gmail.com'
+        ] ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isMember() {
+      return isExecutive() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/company_members/$(request.auth.uid))
+      );
+    }
+
+    function isValidOptionalString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidRequiredString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringArray(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 128));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidCompanySettings(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'companyName',
+          'tagline',
+          'address',
+          'phone',
+          'email',
+          'npwp',
+          'bankAccount',
+          'city',
+          'authorizedSigner',
+          'authorizedTitle',
+          'invoicePrefix',
+          'receiptPrefix',
+          'monthlyTarget',
+          'taxRateDefault',
+          'menuDashboard',
+          'menuOrders',
+          'menuFinance',
+          'menuEmployees',
+          'menuAudit',
+          'menuSettings',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'companyName',
+          'tagline',
+          'address',
+          'phone',
+          'email',
+          'npwp',
+          'bankAccount',
+          'city',
+          'authorizedSigner',
+          'authorizedTitle',
+          'invoicePrefix',
+          'receiptPrefix',
+          'monthlyTarget',
+          'taxRateDefault',
+          'menuDashboard',
+          'menuOrders',
+          'menuFinance',
+          'menuProfitShare',
+          'menuEmployees',
+          'menuAudit',
+          'menuSettings',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidRequiredString(data.companyName, 1, 160)
+        && isValidOptionalString(data.tagline, 240)
+        && isValidOptionalString(data.address, 500)
+        && isValidOptionalString(data.phone, 80)
+        && isValidOptionalString(data.email, 160)
+        && isValidOptionalString(data.npwp, 80)
+        && isValidOptionalString(data.bankAccount, 240)
+        && isValidOptionalString(data.city, 120)
+        && isValidOptionalString(data.authorizedSigner, 160)
+        && isValidOptionalString(data.authorizedTitle, 160)
+        && isValidRequiredString(data.invoicePrefix, 1, 40)
+        && isValidRequiredString(data.receiptPrefix, 1, 40)
+        && (data.monthlyTarget is int || data.monthlyTarget is float)
+        && data.monthlyTarget >= 1
+        && data.monthlyTarget <= 1000000000000000
+        && (data.taxRateDefault is int || data.taxRateDefault is float)
+        && data.taxRateDefault >= 0
+        && data.taxRateDefault <= 100
+        && isValidRequiredString(data.menuDashboard, 1, 80)
+        && isValidRequiredString(data.menuOrders, 1, 80)
+        && isValidRequiredString(data.menuFinance, 1, 80)
+        && (!('menuProfitShare' in data) || isValidRequiredString(data.menuProfitShare, 1, 80))
+        && isValidRequiredString(data.menuEmployees, 1, 80)
+        && isValidRequiredString(data.menuAudit, 1, 80)
+        && isValidRequiredString(data.menuSettings, 1, 80)
+        && (data.clientUpdatedAt is int || data.clientUpdatedAt is float)
+        && data.clientUpdatedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyAsset(data, assetId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'assetKey',
+          'dataUrl',
+          'mimeType',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'assetKey',
+          'dataUrl',
+          'mimeType',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.assetKey is string
+        && data.assetKey in ['logo', 'stampImage', 'signatureImage', 'materaiImage']
+        && data.assetKey == assetId
+        && data.mimeType is string
+        && data.mimeType in ['', 'image/png', 'image/jpeg', 'image/webp']
+        && data.dataUrl is string
+        && data.dataUrl.size() <= 650000
+        && (
+          (data.dataUrl == '' && data.mimeType == '') ||
+          (
+            data.dataUrl.size() > 0
+            && data.mimeType != ''
+            && data.dataUrl.matches('^data:image/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$')
+          )
+        )
+        && (data.clientUpdatedAt is int || data.clientUpdatedAt is float)
+        && data.clientUpdatedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyOrder(data, orderId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'id',
+          'invoiceNumber',
+          'workId',
+          'date',
+          'status',
+          'total',
+          'paidAmount',
+          'payload',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'id',
+          'invoiceNumber',
+          'workId',
+          'date',
+          'status',
+          'total',
+          'paidAmount',
+          'payload',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.id)
+        && data.id == orderId
+        && isValidRequiredString(data.invoiceNumber, 1, 80)
+        && isValidOptionalString(data.workId, 60)
+        && isValidRequiredString(data.date, 1, 32)
+        && data.status is string
+        && data.status in ['Lunas', 'Sebagian', 'Menunggu', 'Jatuh Tempo', 'Draft']
+        && (data.total is int || data.total is float)
+        && data.total >= 0
+        && (data.paidAmount is int || data.paidAmount is float)
+        && data.paidAmount >= 0
+        && data.payload is map
+        && (data.clientUpdatedAt is int || data.clientUpdatedAt is float)
+        && data.clientUpdatedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyReceipt(data, receiptId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'id',
+          'receiptNumber',
+          'date',
+          'status',
+          'amount',
+          'payload',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'id',
+          'receiptNumber',
+          'date',
+          'status',
+          'amount',
+          'payload',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.id)
+        && data.id == receiptId
+        && isValidRequiredString(data.receiptNumber, 1, 80)
+        && isValidRequiredString(data.date, 1, 32)
+        && data.status is string
+        && data.status in ['Lunas', 'Sebagian', 'Menunggu Verifikasi']
+        && (data.amount is int || data.amount is float)
+        && data.amount >= 0
+        && data.payload is map
+        && (data.clientUpdatedAt is int || data.clientUpdatedAt is float)
+        && data.clientUpdatedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyExpense(data, expenseId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'id',
+          'date',
+          'category',
+          'desc',
+          'amount',
+          'createdBy',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'id',
+          'date',
+          'category',
+          'desc',
+          'amount',
+          'createdBy',
+          'proofImage',
+          'proofName',
+          'proofMimeType',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.id)
+        && data.id == expenseId
+        && isValidRequiredString(data.date, 1, 32)
+        && isValidRequiredString(data.category, 1, 120)
+        && isValidRequiredString(data.desc, 1, 500)
+        && (data.amount is int || data.amount is float)
+        && data.amount >= 0
+        && isValidOptionalString(data.createdBy, 120)
+        && (!('proofName' in data) || isValidOptionalString(data.proofName, 160))
+        && (!('proofMimeType' in data) || (data.proofMimeType is string && data.proofMimeType in ['', 'image/png', 'image/jpeg', 'image/webp', 'application/pdf']))
+        && (!('proofImage' in data) || (
+          data.proofImage is string
+          && data.proofImage.size() <= 450000
+          && (data.proofImage == '' || data.proofImage.matches('^data:(image/(png|jpeg|jpg|webp)|application/pdf);base64,[A-Za-z0-9+/=]+$'))
+        ))
+        && (data.clientUpdatedAt is int || data.clientUpdatedAt is float)
+        && data.clientUpdatedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyMeta(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'deletedOrderIds',
+          'deletedReceiptIds',
+          'deletedExpenseIds',
+          'usedInvoiceNumbers',
+          'usedReceiptNumbers',
+          'usedWorkIds',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'deletedOrderIds',
+          'deletedReceiptIds',
+          'deletedExpenseIds',
+          'deletedEmployeeIds',
+          'deletedWithdrawalIds',
+          'usedInvoiceNumbers',
+          'usedReceiptNumbers',
+          'usedWorkIds',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidStringArray(data.deletedOrderIds, 500)
+        && isValidStringArray(data.deletedReceiptIds, 500)
+        && isValidStringArray(data.deletedExpenseIds, 500)
+        && (!('deletedEmployeeIds' in data) || isValidStringArray(data.deletedEmployeeIds, 500))
+        && (!('deletedWithdrawalIds' in data) || isValidStringArray(data.deletedWithdrawalIds, 500))
+        && isValidStringArray(data.usedInvoiceNumbers, 500)
+        && isValidStringArray(data.usedReceiptNumbers, 500)
+        && isValidStringArray(data.usedWorkIds, 500)
+        && (data.clientUpdatedAt is int || data.clientUpdatedAt is float)
+        && data.clientUpdatedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyEmployee(data, employeeId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'id',
+          'name',
+          'email',
+          'role',
+          'position',
+          'department',
+          'parentId',
+          'isServerAccount',
+          'phone',
+          'status',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'id',
+          'name',
+          'email',
+          'role',
+          'position',
+          'department',
+          'parentId',
+          'isServerAccount',
+          'phone',
+          'status',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.id)
+        && data.id == employeeId
+        && isValidRequiredString(data.name, 1, 160)
+        && isValidRequiredString(data.email, 3, 160)
+        && data.role is string
+        && data.role in ['Akun Server', 'Komisaris', 'Direktur Utama', 'Admin', 'Karyawan']
+        && isValidRequiredString(data.position, 1, 160)
+        && isValidOptionalString(data.department, 120)
+        && isValidOptionalString(data.parentId, 128)
+        && data.isServerAccount is bool
+        && isValidOptionalString(data.phone, 80)
+        && data.status is string
+        && data.status in ['Aktif', 'Nonaktif']
+        && (data.clientUpdatedAt is int || data.clientUpdatedAt is float)
+        && data.clientUpdatedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyProfitShare(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'komisarisPct',
+          'direksiPct',
+          'kasPerusahaanPct',
+          'operasionalPct',
+          'updatedBy',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'komisarisPct',
+          'direksiPct',
+          'kasPerusahaanPct',
+          'operasionalPct',
+          'updatedBy',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && (data.komisarisPct is int || data.komisarisPct is float)
+        && data.komisarisPct >= 0 && data.komisarisPct <= 100
+        && (data.direksiPct is int || data.direksiPct is float)
+        && data.direksiPct >= 0 && data.direksiPct <= 100
+        && (data.kasPerusahaanPct is int || data.kasPerusahaanPct is float)
+        && data.kasPerusahaanPct >= 0 && data.kasPerusahaanPct <= 100
+        && (data.operasionalPct is int || data.operasionalPct is float)
+        && data.operasionalPct >= 0 && data.operasionalPct <= 100
+        && isValidOptionalString(data.updatedBy, 160)
+        && (data.clientUpdatedAt is int || data.clientUpdatedAt is float)
+        && data.clientUpdatedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyWithdrawal(data, withdrawalId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'id',
+          'date',
+          'recipient',
+          'recipientName',
+          'amount',
+          'method',
+          'referenceNo',
+          'notes',
+          'createdBy',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'id',
+          'date',
+          'recipient',
+          'recipientName',
+          'amount',
+          'method',
+          'referenceNo',
+          'notes',
+          'createdBy',
+          'clientUpdatedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.id)
+        && data.id == withdrawalId
+        && isValidRequiredString(data.date, 1, 32)
+        && data.recipient is string
+        && data.recipient in ['Komisaris', 'Direksi']
+        && isValidRequiredString(data.recipientName, 1, 160)
+        && (data.amount is int || data.amount is float)
+        && data.amount > 0
+        && isValidRequiredString(data.method, 1, 120)
+        && isValidOptionalString(data.referenceNo, 120)
+        && isValidOptionalString(data.notes, 500)
+        && isValidOptionalString(data.createdBy, 120)
+        && (data.clientUpdatedAt is int || data.clientUpdatedAt is float)
+        && data.clientUpdatedAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyAuditLog(data, logId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'id',
+          'timestamp',
+          'user',
+          'role',
+          'action',
+          'detail',
+          'category',
+          'clientCreatedAt',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'id',
+          'timestamp',
+          'user',
+          'role',
+          'action',
+          'detail',
+          'category',
+          'clientCreatedAt',
+          'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.id)
+        && data.id == logId
+        && isValidRequiredString(data.timestamp, 1, 64)
+        && isValidRequiredString(data.user, 1, 160)
+        && isValidRequiredString(data.role, 1, 80)
+        && isValidRequiredString(data.action, 1, 120)
+        && isValidOptionalString(data.detail, 600)
+        && isValidOptionalString(data.category, 80)
+        && (data.clientCreatedAt is int || data.clientCreatedAt is float)
+        && data.clientCreatedAt >= 0
+        && data.createdAt is timestamp;
+    }
+
+    // --- Company Settings (Single doc: 'main') ---
+    match /company_settings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId) && settingId == 'main' && isMember();
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidId(settingId)
+        && settingId == 'main'
+        && isValidCompanySettings(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && isValidId(settingId)
+        && settingId == 'main'
+        && isValidCompanySettings(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'companyName',
+          'tagline',
+          'address',
+          'phone',
+          'email',
+          'npwp',
+          'bankAccount',
+          'city',
+          'authorizedSigner',
+          'authorizedTitle',
+          'invoicePrefix',
+          'receiptPrefix',
+          'monthlyTarget',
+          'taxRateDefault',
+          'menuDashboard',
+          'menuOrders',
+          'menuFinance',
+          'menuProfitShare',
+          'menuEmployees',
+          'menuAudit',
+          'menuSettings',
+          'clientUpdatedAt',
+          'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(settingId) && settingId == 'main' && isAdmin();
+    }
+
+    // --- Company Image Assets (Separate doc per image) ---
+    match /company_assets/{assetId} {
+      allow get: if isSignedIn()
+        && isValidId(assetId)
+        && assetId in ['logo', 'stampImage', 'signatureImage', 'materaiImage']
+        && isMember();
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidId(assetId)
+        && assetId in ['logo', 'stampImage', 'signatureImage', 'materaiImage']
+        && isValidCompanyAsset(incoming(), assetId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isSignedIn()
+        && isValidId(assetId)
+        && assetId in ['logo', 'stampImage', 'signatureImage', 'materaiImage']
+        && isValidCompanyAsset(incoming(), assetId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().assetKey == existing().assetKey
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'dataUrl',
+          'mimeType',
+          'clientUpdatedAt',
+          'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if isSignedIn()
+        && isValidId(assetId)
+        && assetId in ['logo', 'stampImage', 'signatureImage', 'materaiImage']
+        && isAdmin();
+    }
+
+    // --- Company Orders / Invoices ---
+    match /company_orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && isMember();
+      allow list: if isSignedIn() && isMember() && request.query.limit <= 250;
+
+      allow create: if isSignedIn()
+        && isValidId(orderId)
+        && isValidCompanyOrder(incoming(), orderId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isMember();
+
+      allow update: if isSignedIn()
+        && isValidId(orderId)
+        && isValidCompanyOrder(incoming(), orderId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'invoiceNumber',
+          'workId',
+          'date',
+          'status',
+          'total',
+          'paidAmount',
+          'payload',
+          'clientUpdatedAt',
+          'updatedAt'
+        ])
+        && isMember();
+
+      allow delete: if isSignedIn() && isValidId(orderId) && isExecutive();
+    }
+
+    // --- Company Receipts / Kwitansi ---
+    match /company_receipts/{receiptId} {
+      allow get: if isSignedIn() && isValidId(receiptId) && isMember();
+      allow list: if isSignedIn() && isMember() && request.query.limit <= 250;
+
+      allow create: if isSignedIn()
+        && isValidId(receiptId)
+        && isValidCompanyReceipt(incoming(), receiptId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isMember();
+
+      allow update: if isSignedIn()
+        && isValidId(receiptId)
+        && isValidCompanyReceipt(incoming(), receiptId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'receiptNumber',
+          'date',
+          'status',
+          'amount',
+          'payload',
+          'clientUpdatedAt',
+          'updatedAt'
+        ])
+        && isMember();
+
+      allow delete: if isSignedIn() && isValidId(receiptId) && isExecutive();
+    }
+
+    // --- Company Expenses ---
+    match /company_expenses/{expenseId} {
+      allow get: if isSignedIn() && isValidId(expenseId) && isMember();
+      allow list: if isSignedIn() && isMember() && request.query.limit <= 250;
+
+      allow create: if isSignedIn()
+        && isValidId(expenseId)
+        && isValidCompanyExpense(incoming(), expenseId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isExecutive();
+
+      allow update: if isSignedIn()
+        && isValidId(expenseId)
+        && isValidCompanyExpense(incoming(), expenseId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'date',
+          'category',
+          'desc',
+          'amount',
+          'createdBy',
+          'proofImage',
+          'proofName',
+          'proofMimeType',
+          'clientUpdatedAt',
+          'updatedAt'
+        ])
+        && isExecutive();
+
+      allow delete: if isSignedIn() && isValidId(expenseId) && isExecutive();
+    }
+
+    // --- Permanent Tombstone & Number Registry (Single doc: 'registry') ---
+    match /company_meta/{metaId} {
+      allow get: if isSignedIn() && isValidId(metaId) && metaId == 'registry' && isMember();
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidId(metaId)
+        && metaId == 'registry'
+        && isValidCompanyMeta(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isMember();
+
+      allow update: if isSignedIn()
+        && isValidId(metaId)
+        && metaId == 'registry'
+        && isValidCompanyMeta(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'deletedOrderIds',
+          'deletedReceiptIds',
+          'deletedExpenseIds',
+          'deletedEmployeeIds',
+          'deletedWithdrawalIds',
+          'usedInvoiceNumbers',
+          'usedReceiptNumbers',
+          'usedWorkIds',
+          'clientUpdatedAt',
+          'updatedAt'
+        ])
+        && isMember();
+
+      allow delete: if isSignedIn() && isValidId(metaId) && metaId == 'registry' && isAdmin();
+    }
+
+    // --- Company Employees & Org Structure ---
+    match /company_employees/{employeeId} {
+      allow get: if isSignedIn() && isValidId(employeeId) && isMember();
+      allow list: if isSignedIn() && isMember() && request.query.limit <= 250;
+
+      allow create: if isSignedIn()
+        && isValidId(employeeId)
+        && isValidCompanyEmployee(incoming(), employeeId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isExecutive();
+
+      allow update: if isSignedIn()
+        && isValidId(employeeId)
+        && isValidCompanyEmployee(incoming(), employeeId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'email',
+          'role',
+          'position',
+          'department',
+          'parentId',
+          'isServerAccount',
+          'phone',
+          'status',
+          'clientUpdatedAt',
+          'updatedAt'
+        ])
+        && isExecutive();
+
+      allow delete: if isSignedIn() && isValidId(employeeId) && isExecutive();
+    }
+
+    // --- Executive Profit Share Configuration (Strictly Executives) ---
+    match /company_profit_share/{configId} {
+      allow get: if isSignedIn() && isValidId(configId) && configId == 'main' && isExecutive();
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidId(configId)
+        && configId == 'main'
+        && isValidCompanyProfitShare(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isExecutive();
+
+      allow update: if isSignedIn()
+        && isValidId(configId)
+        && configId == 'main'
+        && isValidCompanyProfitShare(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'komisarisPct',
+          'direksiPct',
+          'kasPerusahaanPct',
+          'operasionalPct',
+          'updatedBy',
+          'clientUpdatedAt',
+          'updatedAt'
+        ])
+        && isExecutive();
+
+      allow delete: if isSignedIn() && isValidId(configId) && configId == 'main' && isAdmin();
+    }
+
+    // --- Executive Profit Share Withdrawals (Strictly Executives) ---
+    match /company_withdrawals/{withdrawalId} {
+      allow get: if isSignedIn() && isValidId(withdrawalId) && isExecutive();
+      allow list: if isSignedIn() && isExecutive() && request.query.limit <= 250;
+
+      allow create: if isSignedIn()
+        && isValidId(withdrawalId)
+        && isValidCompanyWithdrawal(incoming(), withdrawalId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isExecutive();
+
+      allow update: if isSignedIn()
+        && isValidId(withdrawalId)
+        && isValidCompanyWithdrawal(incoming(), withdrawalId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'date',
+          'recipient',
+          'recipientName',
+          'amount',
+          'method',
+          'referenceNo',
+          'notes',
+          'createdBy',
+          'clientUpdatedAt',
+          'updatedAt'
+        ])
+        && isExecutive();
+
+      allow delete: if isSignedIn() && isValidId(withdrawalId) && isExecutive();
+    }
+
+    // --- Immutable Audit Logs (append-only, read strictly by Executives) ---
+    match /company_audit_logs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && isExecutive();
+      allow list: if isSignedIn() && isExecutive() && request.query.limit <= 250;
+
+      allow create: if isSignedIn()
+        && isValidId(logId)
+        && isValidCompanyAuditLog(incoming(), logId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && isMember();
+
+      allow update, delete: if false;
+    }
+
+    // --- Trusted Admin Lookup (no client writes allowed) ---
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // --- Trusted Company Member Lookup (no client writes allowed) ---
+    match /company_members/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+  }
+}

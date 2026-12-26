@@ -1,0 +1,310 @@
+{
+  "entities": {
+    "CompanySettingsRecord": {
+      "title": "CompanySettingsRecord",
+      "description": "Pengaturan identitas, penomoran dokumen, target, dan label menu perusahaan PT. Cakrawala Supplay Chain (tanpa blob gambar agar dokumen tetap ringkas).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID admin Firebase pembuat dokumen (immutable).",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "tagline": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "address": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "email": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "npwp": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "bankAccount": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "city": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "authorizedSigner": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "authorizedTitle": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "invoicePrefix": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "receiptPrefix": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "monthlyTarget": { "type": "number" },
+        "taxRateDefault": { "type": "number" },
+        "menuDashboard": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "menuOrders": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "menuFinance": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "menuProfitShare": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "menuEmployees": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "menuAudit": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "menuSettings": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "companyName",
+        "tagline",
+        "address",
+        "phone",
+        "email",
+        "npwp",
+        "bankAccount",
+        "city",
+        "authorizedSigner",
+        "authorizedTitle",
+        "invoicePrefix",
+        "receiptPrefix",
+        "monthlyTarget",
+        "taxRateDefault",
+        "menuDashboard",
+        "menuOrders",
+        "menuFinance",
+        "menuEmployees",
+        "menuAudit",
+        "menuSettings",
+        "clientUpdatedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CompanyAssetRecord": {
+      "title": "CompanyAssetRecord",
+      "description": "Aset gambar pengaturan perusahaan terkompresi (logo, stempel PNG, tanda tangan PNG, materai) disimpan terpisah per dokumen di bawah batas 1 MB.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assetKey": { "type": "string", "enum": ["logo", "stampImage", "signatureImage", "materaiImage"] },
+        "dataUrl": { "type": "string", "minLength": 0, "maxLength": 650000 },
+        "mimeType": { "type": "string", "enum": ["", "image/png", "image/jpeg", "image/webp"] },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "assetKey", "dataUrl", "mimeType", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "CompanyOrderRecord": {
+      "title": "CompanyOrderRecord",
+      "description": "Dokumen Invoice / Pesanan perusahaan tersimpan permanen di Cloud Firestore.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNumber": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "workId": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "date": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "status": { "type": "string", "enum": ["Lunas", "Sebagian", "Menunggu", "Jatuh Tempo", "Draft"] },
+        "total": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "payload": { "type": "object" },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "invoiceNumber", "workId", "date", "status", "total", "paidAmount", "payload", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "CompanyReceiptRecord": {
+      "title": "CompanyReceiptRecord",
+      "description": "Dokumen Kwitansi perusahaan tersimpan permanen di Cloud Firestore (tanpa gambar materai duplikat berlebih).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "receiptNumber": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "date": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "status": { "type": "string", "enum": ["Lunas", "Sebagian", "Menunggu Verifikasi"] },
+        "amount": { "type": "number" },
+        "payload": { "type": "object" },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "receiptNumber", "date", "status", "amount", "payload", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "CompanyExpenseRecord": {
+      "title": "CompanyExpenseRecord",
+      "description": "Catatan pengeluaran perusahaan tersimpan permanen di Cloud Firestore.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "desc": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "amount": { "type": "number" },
+        "createdBy": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "proofImage": { "type": "string", "minLength": 0, "maxLength": 450000 },
+        "proofName": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "proofMimeType": { "type": "string", "enum": ["", "image/png", "image/jpeg", "image/webp", "application/pdf"] },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "date", "category", "desc", "amount", "createdBy", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "CompanyMetaRegistry": {
+      "title": "CompanyMetaRegistry",
+      "description": "Catatan permanen ID yang sudah dihapus (tombstone) dan nomor Invoice/Kwitansi/Work ID yang pernah digunakan.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deletedOrderIds": { "type": "array" },
+        "deletedReceiptIds": { "type": "array" },
+        "deletedExpenseIds": { "type": "array" },
+        "deletedEmployeeIds": { "type": "array" },
+        "deletedWithdrawalIds": { "type": "array" },
+        "usedInvoiceNumbers": { "type": "array" },
+        "usedReceiptNumbers": { "type": "array" },
+        "usedWorkIds": { "type": "array" },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "deletedOrderIds", "deletedReceiptIds", "deletedExpenseIds", "usedInvoiceNumbers", "usedReceiptNumbers", "usedWorkIds", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "CompanyEmployeeRecord": {
+      "title": "CompanyEmployeeRecord",
+      "description": "Data struktur organisasi & karyawan perusahaan tersimpan permanen di Cloud Firestore.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["Akun Server", "Komisaris", "Direktur Utama", "Admin", "Karyawan"] },
+        "position": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "department": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "parentId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "isServerAccount": { "type": "boolean" },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["Aktif", "Nonaktif"] },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "name", "email", "role", "position", "department", "parentId", "isServerAccount", "phone", "status", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "CompanyProfitShareRecord": {
+      "title": "CompanyProfitShareRecord",
+      "description": "Persentase pembagian hasil perusahaan khusus eksekutif (Komisaris, Direktur Utama, Akun Server).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "komisarisPct": { "type": "number" },
+        "direksiPct": { "type": "number" },
+        "kasPerusahaanPct": { "type": "number" },
+        "operasionalPct": { "type": "number" },
+        "updatedBy": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "komisarisPct", "direksiPct", "kasPerusahaanPct", "operasionalPct", "updatedBy", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "CompanyWithdrawalRecord": {
+      "title": "CompanyWithdrawalRecord",
+      "description": "Riwayat pencairan pembagian hasil khusus eksekutif.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "recipient": { "type": "string", "enum": ["Komisaris", "Direksi"] },
+        "recipientName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "referenceNo": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "createdBy": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "clientUpdatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "date", "recipient", "recipientName", "amount", "method", "referenceNo", "notes", "createdBy", "clientUpdatedAt", "createdAt", "updatedAt"]
+    },
+    "CompanyAuditLogRecord": {
+      "title": "CompanyAuditLogRecord",
+      "description": "Log riwayat aktivitas perusahaan (append-only, hanya dapat dibaca eksekutif).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "timestamp": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "user": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "role": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "detail": { "type": "string", "minLength": 0, "maxLength": 600 },
+        "category": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "clientCreatedAt": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "id", "timestamp", "user", "role", "action", "detail", "category", "clientCreatedAt", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Daftar UID admin terverifikasi yang dapat mengelola data perusahaan di Firestore.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin"] }
+      },
+      "required": ["email", "role"]
+    },
+    "CompanyMemberRecord": {
+      "title": "CompanyMemberRecord",
+      "description": "Daftar UID anggota manajemen terverifikasi yang diizinkan menyinkronkan data operasional perusahaan.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["member", "admin"] }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/company_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CompanySettingsRecord" },
+      "description": "Dokumen tunggal pengaturan teks & angka perusahaan (ID: 'main')."
+    },
+    "/company_assets/{assetId}": {
+      "schema": { "$ref": "#/entities/CompanyAssetRecord" },
+      "description": "Dokumen terpisah untuk aset gambar (ID: 'logo', 'stampImage', 'signatureImage', 'materaiImage')."
+    },
+    "/company_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/CompanyOrderRecord" },
+      "description": "Invoice & Pesanan perusahaan tersimpan permanen."
+    },
+    "/company_receipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/CompanyReceiptRecord" },
+      "description": "Kwitansi perusahaan tersimpan permanen."
+    },
+    "/company_expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/CompanyExpenseRecord" },
+      "description": "Pengeluaran perusahaan tersimpan permanen."
+    },
+    "/company_meta/{metaId}": {
+      "schema": { "$ref": "#/entities/CompanyMetaRegistry" },
+      "description": "Registri tombstone penghapusan & nomor dokumen permanen (ID: 'registry')."
+    },
+    "/company_employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/CompanyEmployeeRecord" },
+      "description": "Data struktur organisasi & karyawan perusahaan."
+    },
+    "/company_profit_share/{configId}": {
+      "schema": { "$ref": "#/entities/CompanyProfitShareRecord" },
+      "description": "Pengaturan persentase bagi hasil eksekutif (ID: 'main')."
+    },
+    "/company_withdrawals/{withdrawalId}": {
+      "schema": { "$ref": "#/entities/CompanyWithdrawalRecord" },
+      "description": "Riwayat pencairan pembagian hasil eksekutif."
+    },
+    "/company_audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/CompanyAuditLogRecord" },
+      "description": "Log riwayat aktivitas perusahaan (append-only)."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Dokumen lookup RBAC admin yang hanya dikelola melalui konsol/admin tepercaya."
+    },
+    "/company_members/{userId}": {
+      "schema": { "$ref": "#/entities/CompanyMemberRecord" },
+      "description": "Dokumen lookup RBAC anggota perusahaan yang hanya dikelola melalui konsol/admin tepercaya."
+    }
+  }
+}

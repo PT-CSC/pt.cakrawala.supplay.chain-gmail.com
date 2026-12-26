@@ -1,0 +1,68 @@
+{
+  "logs": [
+    {
+      "id": "LOG-1798275373475-2035",
+      "timestamp": "2026-12-26T08:56:13.475Z",
+      "user": "Server Terpusat",
+      "role": "Akun Server",
+      "action": "Update Pengaturan",
+      "detail": "Memperbarui identitas perusahaan, stempel/TTD, materai, target, atau nama menu.",
+      "category": "Pengaturan"
+    },
+    {
+      "id": "AUD-PURGE-2026-1798275300885",
+      "timestamp": "2026-12-26T08:55:00.885Z",
+      "user": "Sistem",
+      "role": "Akun Server",
+      "action": "Hapus Data Contoh 2026",
+      "detail": "Menghapus permanen 16 invoice contoh (INV/2026/) dan 2 kwitansi contoh (KWT/2026/).",
+      "category": "Transaksi"
+    },
+    {
+      "id": "LOG-1798274928181-4679",
+      "timestamp": "2026-12-26T08:48:48.181Z",
+      "user": "Server Terpusat",
+      "role": "Akun Server",
+      "action": "Sinkronisasi Transaksi",
+      "detail": "Sinkronisasi otomatis data (19 invoice, 3 kwitansi, 20 pengeluaran).",
+      "category": "Transaksi"
+    },
+    {
+      "id": "LOG-1798274926507-3074",
+      "timestamp": "2026-12-26T08:48:46.507Z",
+      "user": "Server Terpusat",
+      "role": "Akun Server",
+      "action": "Update Pengaturan",
+      "detail": "Mengubah: Nama Perusahaan → PT. CAKRAWALA SUPPLY CHAIN, Tagline, Alamat, Rekening Bank, Prefix Invoice → INV/CSC, Prefix Kwitansi → KWT/CSC, Nama Menu/Fitur (profitShare), Logo Perusahaan, Stempel, TTD Direktur.",
+      "category": "Pengaturan"
+    },
+    {
+      "id": "LOG-1798274925007-5448",
+      "timestamp": "2026-12-26T08:48:45.008Z",
+      "user": "Server Terpusat",
+      "role": "Akun Server",
+      "action": "Sinkronisasi Pengambilan Profit Sharing",
+      "detail": "Riwayat pengambilan tersinkron (0 transaksi).",
+      "category": "Profit Sharing"
+    },
+    {
+      "id": "LOG-1798274924988-9813",
+      "timestamp": "2026-12-26T08:48:44.988Z",
+      "user": "Server Terpusat",
+      "role": "Akun Server",
+      "action": "Sinkronisasi Karyawan",
+      "detail": "Menyinkronkan struktur organisasi (7 akun aktif/terdaftar).",
+      "category": "Karyawan"
+    },
+    {
+      "id": "LOG-INIT-1",
+      "timestamp": "2026-12-26T08:48:22.446Z",
+      "user": "Sistem Pusat",
+      "role": "Direktur Utama",
+      "action": "Inisialisasi Database",
+      "detail": "Database perusahaan terpusat berhasil disiapkan untuk digunakan.",
+      "category": "Sistem"
+    }
+  ],
+  "updatedAt": 1798279948776
+}
