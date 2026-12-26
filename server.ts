@@ -526,22 +526,6 @@ function getInitialDB(): DatabaseSchema {
     ],
     receipts: [],
     expenses: [
-      { id: 'EXP-2612-01', date: '2026-12-05', category: 'Gaji Karyawan', desc: 'Gaji & Tunjangan Tim Desember 2026', amount: 42000000, createdBy: 'Siti Rahmawati' },
-      { id: 'EXP-2612-02', date: '2026-12-08', category: 'Operasional Server', desc: 'Sewa Cloud & Domain Perusahaan', amount: 6500000, createdBy: 'Budi Santoso' },
-      { id: 'EXP-2612-03', date: '2026-12-14', category: 'Sewa & Utilitas', desc: 'Listrik, Internet & Kebersihan Kantor', amount: 8200000, createdBy: 'Siti Rahmawati' },
-      { id: 'EXP-2611-01', date: '2026-11-05', category: 'Gaji Karyawan', desc: 'Gaji & Tunjangan Tim November 2026', amount: 41000000, createdBy: 'Siti Rahmawati' },
-      { id: 'EXP-2610-01', date: '2026-10-05', category: 'Marketing', desc: 'Iklan Digital & Promosi Q4', amount: 12000000, createdBy: 'Andi Wijaya' },
-      { id: 'EXP-2610-02', date: '2026-10-05', category: 'Gaji Karyawan', desc: 'Gaji & Tunjangan Tim Oktober 2026', amount: 41000000, createdBy: 'Siti Rahmawati' },
-      { id: 'EXP-2609-01', date: '2026-09-05', category: 'Gaji Karyawan', desc: 'Gaji & Tunjangan Tim September 2026', amount: 41000000, createdBy: 'Siti Rahmawati' },
-      { id: 'EXP-2608-01', date: '2026-08-05', category: 'Gaji Karyawan', desc: 'Gaji & Tunjangan Tim Agustus 2026', amount: 39500000, createdBy: 'Siti Rahmawati' },
-      { id: 'EXP-2607-01', date: '2026-07-05', category: 'Gaji Karyawan', desc: 'Gaji & Tunjangan Tim Juli 2026', amount: 39500000, createdBy: 'Siti Rahmawati' },
-      { id: 'EXP-2606-01', date: '2026-06-05', category: 'Operasional Server', desc: 'Pembaruan Lisensi & Keamanan Tahunan', amount: 18500000, createdBy: 'Budi Santoso' },
-      { id: 'EXP-2606-02', date: '2026-06-05', category: 'Gaji Karyawan', desc: 'Gaji & Tunjangan Tim Juni 2026', amount: 39500000, createdBy: 'Siti Rahmawati' },
-      { id: 'EXP-2605-01', date: '2026-05-05', category: 'Gaji Karyawan', desc: 'Gaji & Tunjangan Tim Mei 2026', amount: 38000000, createdBy: 'Siti Rahmawati' },
-      { id: 'EXP-2604-01', date: '2026-04-05', category: 'Gaji Karyawan', desc: 'Gaji & Tunjangan Tim April 2026', amount: 38000000, createdBy: 'Siti Rahmawati' },
-      { id: 'EXP-2603-01', date: '2026-03-05', category: 'Marketing', desc: 'Pameran Dagang & Brosur Perusahaan', amount: 14500000, createdBy: 'Andi Wijaya' },
-      { id: 'EXP-2602-01', date: '2026-02-05', category: 'Gaji Karyawan', desc: 'Gaji & Tunjangan Tim Februari 2026', amount: 38000000, createdBy: 'Siti Rahmawati' },
-      { id: 'EXP-2601-01', date: '2026-01-05', category: 'Gaji Karyawan', desc: 'Gaji & Tunjangan Tim Januari 2026', amount: 38000000, createdBy: 'Siti Rahmawati' },
       { id: 'EXP-2512-01', date: '2025-12-05', category: 'Gaji Karyawan', desc: 'Gaji & Bonus Akhir Tahun 2025', amount: 52000000, createdBy: 'Siti Rahmawati' },
       { id: 'EXP-2509-01', date: '2025-09-05', category: 'Operasional Server', desc: 'Infrastruktur Cloud Q3 2025', amount: 11200000, createdBy: 'Budi Santoso' },
     ],
@@ -1009,6 +993,74 @@ function touchAndPersistRecords(db: DatabaseSchema, updatedBy?: string): void {
   writeRecordsPersist(db, now, updatedBy);
 }
 
+function computeSettingsSyncSignature(settings: StoredSettings): string {
+  const hashStr = (v?: string) =>
+    v ? `${v.length}:${crypto.createHash('sha1').update(v).digest('hex').slice(0, 8)}` : '0';
+  const payload = JSON.stringify({
+    ...settings,
+    logo: hashStr(settings.logo),
+    stampImage: hashStr(settings.stampImage),
+    signatureImage: hashStr(settings.signatureImage),
+    materaiImage: hashStr(settings.materaiImage),
+  });
+  return crypto.createHash('sha1').update(payload).digest('hex').slice(0, 16);
+}
+
+function computeEmployeesSyncSignature(
+  db: Pick<DatabaseSchema, 'employees' | 'deletedEmployeeIds'>
+): string {
+  const payload = JSON.stringify({
+    e: (db.employees || []).map((e) => [
+      e.id,
+      e.email,
+      e.name,
+      e.role,
+      e.position,
+      e.department,
+      e.parentId,
+      e.phone,
+      e.status,
+      Boolean(e.isServerAccount),
+      Boolean(e.password),
+    ]),
+    d: db.deletedEmployeeIds || [],
+  });
+  return crypto.createHash('sha1').update(payload).digest('hex').slice(0, 16);
+}
+
+function computeProfitShareSyncSignature(
+  db: Pick<
+    DatabaseSchema,
+    'profitShare' | 'profitShareWithdrawals' | 'deletedProfitShareWithdrawalIds'
+  >
+): string {
+  const payload = JSON.stringify({
+    cfg: db.profitShare || DEFAULT_PROFIT_SHARE,
+    w: (db.profitShareWithdrawals || []).map((w) => [
+      w.id,
+      w.date,
+      w.recipient,
+      w.recipientName,
+      w.amount,
+      w.method,
+      w.referenceNo || '',
+      w.notes || '',
+    ]),
+    d: db.deletedProfitShareWithdrawalIds || [],
+  });
+  return crypto.createHash('sha1').update(payload).digest('hex').slice(0, 16);
+}
+
+function computeWorkspaceDataVersion(db: DatabaseSchema): number {
+  return Math.max(
+    Number(db.settingsUpdatedAt || 0),
+    Number(db.employeesUpdatedAt || 0),
+    Number(db.recordsUpdatedAt || 0),
+    Number(db.profitShareUpdatedAt || 0),
+    Number(db.profitShareWithdrawalsUpdatedAt || 0)
+  );
+}
+
 function buildWorkspaceSnapshot(db: DatabaseSchema, user: StoredEmployee) {
   const isExecutive =
     user.isServerAccount ||
@@ -1019,8 +1071,10 @@ function buildWorkspaceSnapshot(db: DatabaseSchema, user: StoredEmployee) {
     user: sanitizeEmployee(user),
     settings: db.settings,
     settingsUpdatedAt: db.settingsUpdatedAt || 0,
+    settingsSig: computeSettingsSyncSignature(db.settings),
     employees: db.employees.map(sanitizeEmployee),
     employeesUpdatedAt: db.employeesUpdatedAt || 0,
+    employeesSig: computeEmployeesSyncSignature(db),
     deletedEmployeeIds: db.deletedEmployeeIds || [],
     orders: db.orders,
     receipts: db.receipts,
@@ -1037,6 +1091,7 @@ function buildWorkspaceSnapshot(db: DatabaseSchema, user: StoredEmployee) {
       ? {
           profitShare: db.profitShare || { ...DEFAULT_PROFIT_SHARE },
           profitShareUpdatedAt: db.profitShareUpdatedAt || 0,
+          profitShareSig: computeProfitShareSyncSignature(db),
           profitShareWithdrawals: db.profitShareWithdrawals || [],
           profitShareWithdrawalsUpdatedAt: db.profitShareWithdrawalsUpdatedAt || 0,
           deletedProfitShareWithdrawalIds: db.deletedProfitShareWithdrawalIds || [],
@@ -1442,17 +1497,17 @@ function readDB(): DatabaseSchema {
   });
   parsed.usedReceiptNumbers = Array.from(kwtSet);
 
-  // Permanently purge legacy sample 2026 codes (INV/2026/* and KWT/2026/*)
+  // Permanently purge legacy sample 2026 codes (INV/2026/*, KWT/2026/*) and purged 2026 expenses
   const purged = purgeLegacySample2026Records(parsed);
-  if (purged.removedOrders > 0 || purged.removedReceipts > 0) {
+  if (purged.removedOrders > 0 || purged.removedReceipts > 0 || purged.removedExpenses > 0) {
     parsed.auditLogs = [
       {
         id: `AUD-PURGE-2026-${Date.now()}`,
         timestamp: new Date().toISOString(),
         user: 'Sistem',
         role: 'Akun Server',
-        action: 'Hapus Data Contoh 2026',
-        detail: `Menghapus permanen ${purged.removedOrders} invoice contoh (INV/2026/) dan ${purged.removedReceipts} kwitansi contoh (KWT/2026/).`,
+        action: 'Hapus Permanen Data 2026',
+        detail: `Menghapus permanen ${purged.removedOrders} invoice contoh (INV/2026/), ${purged.removedReceipts} kwitansi contoh (KWT/2026/), dan ${purged.removedExpenses} catatan pengeluaran 2026.`,
         category: 'Transaksi',
       },
       ...(Array.isArray(parsed.auditLogs) ? parsed.auditLogs : []),
@@ -1478,6 +1533,26 @@ function readDB(): DatabaseSchema {
 
 const LEGACY_SAMPLE_INV_2026_RE = /^INV\/2026\//i;
 const LEGACY_SAMPLE_KWT_2026_RE = /^KWT\/2026\//i;
+const PURGED_EXPENSE_2026_IDS = new Set([
+  'EXP-2601-01',
+  'EXP-2602-01',
+  'EXP-2603-01',
+  'EXP-2604-01',
+  'EXP-2605-01',
+  'EXP-2606-01',
+  'EXP-2606-02',
+  'EXP-2607-01',
+  'EXP-2608-01',
+  'EXP-2609-01',
+  'EXP-2610-01',
+  'EXP-2610-02',
+  'EXP-2611-01',
+  'EXP-2612-01',
+  'EXP-2612-02',
+  'EXP-2612-03',
+  'EXP-1798188055522',
+  'EXP-1798130650996',
+]);
 
 function isLegacySampleOrder(order: Partial<StoredOrder> | null | undefined): boolean {
   if (!order) return false;
@@ -1492,11 +1567,20 @@ function isLegacySampleReceipt(receipt: Partial<StoredReceipt> | null | undefine
   );
 }
 
-function purgeLegacySample2026Records(db: DatabaseSchema): { removedOrders: number; removedReceipts: number } {
+function isPurged2026Expense(expense: Partial<StoredExpense> | null | undefined): boolean {
+  if (!expense?.id) return false;
+  return PURGED_EXPENSE_2026_IDS.has(String(expense.id).trim());
+}
+
+function purgeLegacySample2026Records(
+  db: DatabaseSchema
+): { removedOrders: number; removedReceipts: number; removedExpenses: number } {
   const prevOrders = Array.isArray(db.orders) ? db.orders : [];
   const prevReceipts = Array.isArray(db.receipts) ? db.receipts : [];
+  const prevExpenses = Array.isArray(db.expenses) ? db.expenses : [];
   const removedOrderIds: string[] = [];
   const removedReceiptIds: string[] = [];
+  const removedExpenseIds: string[] = [];
 
   db.orders = prevOrders.filter((o) => {
     if (isLegacySampleOrder(o)) {
@@ -1514,12 +1598,24 @@ function purgeLegacySample2026Records(db: DatabaseSchema): { removedOrders: numb
     return true;
   });
 
+  db.expenses = prevExpenses.filter((e) => {
+    if (isPurged2026Expense(e)) {
+      if (e?.id) removedExpenseIds.push(e.id);
+      return false;
+    }
+    return true;
+  });
+
   if (removedOrderIds.length > 0) {
     db.deletedOrderIds = normalizeIdListServer([...(db.deletedOrderIds || []), ...removedOrderIds], 1000);
   }
   if (removedReceiptIds.length > 0) {
     db.deletedReceiptIds = normalizeIdListServer([...(db.deletedReceiptIds || []), ...removedReceiptIds], 1000);
   }
+  db.deletedExpenseIds = normalizeIdListServer(
+    [...(db.deletedExpenseIds || []), ...removedExpenseIds, ...PURGED_EXPENSE_2026_IDS],
+    1000
+  );
 
   db.usedInvoiceNumbers = normalizeUpperListServer(
     (Array.isArray(db.usedInvoiceNumbers) ? db.usedInvoiceNumbers : []).filter(
@@ -1534,7 +1630,11 @@ function purgeLegacySample2026Records(db: DatabaseSchema): { removedOrders: numb
     1000
   );
 
-  return { removedOrders: removedOrderIds.length, removedReceipts: removedReceiptIds.length };
+  return {
+    removedOrders: removedOrderIds.length,
+    removedReceipts: removedReceiptIds.length,
+    removedExpenses: removedExpenseIds.length,
+  };
 }
 
 // --- Real-Time SSE Broadcast Hub (instant cross-account sync on every mutation) ---
@@ -1560,7 +1660,7 @@ function scheduleLiveBroadcast(): void {
         liveSseClients.delete(client);
       }
     }
-  }, 60);
+  }, 15);
 }
 
 function writeDB(db: DatabaseSchema): void {
@@ -2082,6 +2182,7 @@ async function startServer() {
       needsSetup,
       defaultServerEmail: serverEmp?.email || 'server@nusantaradigital.co.id',
       settingsUpdatedAt: db.settingsUpdatedAt || 0,
+      dataVersion: computeWorkspaceDataVersion(db),
       ...(shareUrl ? { shareUrl } : {}),
     });
   });
@@ -2330,10 +2431,13 @@ async function startServer() {
         user.role === 'Akun Server' ||
         user.role === 'Komisaris' ||
         user.role === 'Direktur Utama';
-      const sameSettings = Number(q.sTs) === Number(db.settingsUpdatedAt || 0);
+      const sameSettings =
+        Number(q.sTs) === Number(db.settingsUpdatedAt || 0) &&
+        String(q.sSig || '') === computeSettingsSyncSignature(db.settings);
       const sameEmps =
         Number(q.eTs) === Number(db.employeesUpdatedAt || 0) &&
-        Number(q.emLen) === db.employees.length;
+        Number(q.emLen) === db.employees.length &&
+        String(q.eSig || '') === computeEmployeesSyncSignature(db);
       const currentSig = computeRecordsSyncSignature(db);
       const sameRecords =
         Number(q.rTs) === Number(db.recordsUpdatedAt || 0) &&
@@ -2349,6 +2453,7 @@ async function startServer() {
         : Number(q.pTs) === Number(db.profitShareUpdatedAt || 0) &&
           Number(q.wTs) === Number(db.profitShareWithdrawalsUpdatedAt || 0) &&
           Number(q.wLen) === (db.profitShareWithdrawals || []).length &&
+          String(q.pSig || '') === computeProfitShareSyncSignature(db) &&
           Number(q.lLen) === db.auditLogs.length &&
           String(q.lId || '') === String(db.auditLogs[0]?.id || '');
       if (sameSettings && sameEmps && sameRecords && sameExec) {
@@ -2777,7 +2882,7 @@ async function startServer() {
       phone: String(b.phone || '-').trim(),
       status: b.status === 'Nonaktif' ? 'Nonaktif' : 'Aktif',
     };
-    const empUpdatedAt = Date.now();
+    const empUpdatedAt = Math.max(Date.now(), Number(db.employeesUpdatedAt || 0) + 1);
     db.employees.push(newEmp);
     db.deletedEmployeeIds = (db.deletedEmployeeIds || []).filter((id) => id !== newEmp.id);
     db.employeesUpdatedAt = empUpdatedAt;
@@ -2849,7 +2954,7 @@ async function startServer() {
       password: passwordRaw ? hashPassword(passwordRaw) : target.password,
     };
     const oldEmail = target.email;
-    const empUpdatedAt = Date.now();
+    const empUpdatedAt = Math.max(Date.now(), Number(db.employeesUpdatedAt || 0) + 1);
     db.employees[idx] = updated;
     db.employeesUpdatedAt = empUpdatedAt;
 
@@ -2886,7 +2991,7 @@ async function startServer() {
       res.status(403).json({ error: 'Akun Server Pusat tidak dapat dihapus.' });
       return;
     }
-    const empUpdatedAt = Date.now();
+    const empUpdatedAt = Math.max(Date.now(), Number(db.employeesUpdatedAt || 0) + 1);
     db.employees = db.employees.filter((e) => e.id !== req.params.id);
     // Re-parent direct reports so the org tree stays connected
     db.employees.forEach((e) => {
@@ -3044,7 +3149,7 @@ async function startServer() {
     }
 
     const prevSettings = db.settings;
-    const updatedAt = Date.now();
+    const updatedAt = Math.max(Date.now(), Number(db.settingsUpdatedAt || 0) + 1);
     db.settings = mergeSettingsWithDefaults(db.settings, {
       ...b,
       logo,

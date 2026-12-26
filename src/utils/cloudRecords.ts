@@ -838,6 +838,27 @@ function sameRecordsList<T extends { id: string }>(a: T[], b: T[]): boolean {
   return true;
 }
 
+const PURGED_EXPENSE_2026_IDS = [
+  'EXP-2601-01',
+  'EXP-2602-01',
+  'EXP-2603-01',
+  'EXP-2604-01',
+  'EXP-2605-01',
+  'EXP-2606-01',
+  'EXP-2606-02',
+  'EXP-2607-01',
+  'EXP-2608-01',
+  'EXP-2609-01',
+  'EXP-2610-01',
+  'EXP-2610-02',
+  'EXP-2611-01',
+  'EXP-2612-01',
+  'EXP-2612-02',
+  'EXP-2612-03',
+  'EXP-1798188055522',
+  'EXP-1798130650996',
+];
+
 export function reconcileRecords(
   baseOrders: Order[],
   baseReceipts: Receipt[],
@@ -863,7 +884,11 @@ export function reconcileRecords(
     false
   );
   const deletedExpenseIds = unionLists(
-    [...(baseTombstones?.deletedExpenseIds || []), ...(cloudSnap?.registry?.deletedExpenseIds || [])],
+    [
+      ...(baseTombstones?.deletedExpenseIds || []),
+      ...(cloudSnap?.registry?.deletedExpenseIds || []),
+      ...PURGED_EXPENSE_2026_IDS,
+    ],
     mirror.deletedExpenseIds,
     false
   );

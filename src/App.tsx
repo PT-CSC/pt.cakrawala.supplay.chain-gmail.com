@@ -390,9 +390,17 @@ export default function App() {
         throw new Error('Respons server bukan JSON.');
       }
       const json = (await res.json()) as PublicInfo;
+      const forceFreshFromLink = (() => {
+        try {
+          const qs = new URLSearchParams(window.location.search);
+          return qs.get('sync') === '1' || qs.has('v');
+        } catch {
+          return false;
+        }
+      })();
       const serverTs = Number(json.settingsUpdatedAt || 0);
       const mirror = loadSettingsDurableMirror();
-      if (mirror?.settings && mirror.updatedAt > serverTs + 1000) {
+      if (!forceFreshFromLink && mirror?.settings && mirror.updatedAt > serverTs + 1000) {
         setPublicInfo({
           ...json,
           companyName: mirror.settings.companyName || json.companyName,
@@ -804,6 +812,16 @@ export default function App() {
                   }
                 : prev
             );
+            try {
+              const url = new URL(window.location.href);
+              if (url.searchParams.has('sync') || url.searchParams.has('v')) {
+                url.searchParams.delete('sync');
+                url.searchParams.delete('v');
+                window.history.replaceState({}, '', url.pathname + (url.search ? url.search : '') + url.hash);
+              }
+            } catch {
+              // Ignore history API restrictions
+            }
           } else if (res.status === 401) {
             writeStoredAuthToken('');
             tokenRef.current = '';
@@ -1325,6 +1343,14 @@ export default function App() {
   );
 
   const handleAuthenticated = async (newToken: string) => {
+    const openedFromSyncLink = (() => {
+      try {
+        const qs = new URLSearchParams(window.location.search);
+        return qs.get('sync') === '1' || qs.has('v');
+      } catch {
+        return false;
+      }
+    })();
     writeStoredAuthToken(newToken);
     tokenRef.current = newToken;
     setToken(newToken);
@@ -1339,8 +1365,23 @@ export default function App() {
 
     applySavedSettings(boot.settings, true, Number(boot.settingsUpdatedAt || 0));
 
+    if (openedFromSyncLink) {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('sync');
+        url.searchParams.delete('v');
+        window.history.replaceState({}, '', url.pathname + (url.search ? url.search : '') + url.hash);
+      } catch {
+        // Ignore history API restrictions
+      }
+    }
+
     triggerWelcome('dashboard');
-    notify('Berhasil masuk ke sistem perusahaan.');
+    notify(
+      openedFromSyncLink
+        ? 'Berhasil masuk & seluruh data otomatis tersinkron ke versi terbaru.'
+        : 'Berhasil masuk ke sistem perusahaan.'
+    );
   };
 
   const handleLogout = () => {
@@ -1430,16 +1471,27 @@ export default function App() {
   );
 
   const syncFromServer = useCallback(
-    async (showToast = false) => {
+    async (showToast = false): Promise<number> => {
       const authToken = tokenRef.current;
-      if (!authToken) return;
+      if (!authToken) return 0;
+      const computeDataVer = (d?: BootstrapData | null) =>
+        d
+          ? Math.max(
+              Number(d.settingsUpdatedAt || 0),
+              Number(d.employeesUpdatedAt || 0),
+              Number(d.recordsUpdatedAt || 0),
+              Number(d.profitShareUpdatedAt || 0),
+              Number(d.profitShareWithdrawalsUpdatedAt || 0)
+            )
+          : 0;
       if (syncSnapshotInFlightRef.current) {
         if (showToast) {
           await syncSnapshotInFlightRef.current;
         }
-        return;
+        return computeDataVer(dataRef.current);
       }
 
+      let resolvedVersion = computeDataVer(dataRef.current);
       const task = (async () => {
         if (showToast) setSyncingFromServer(true);
         try {
@@ -1448,7 +1500,9 @@ export default function App() {
           if (prev) {
             const params = new URLSearchParams({
               sTs: String(Number(prev.settingsUpdatedAt || 0)),
+              sSig: String(prev.settingsSig || ''),
               eTs: String(Number(prev.employeesUpdatedAt || 0)),
+              eSig: String(prev.employeesSig || ''),
               emLen: String(prev.employees.length),
               rTs: String(Number(prev.recordsUpdatedAt || 0)),
               rSig: String(prev.recordsSig || ''),
@@ -1459,6 +1513,7 @@ export default function App() {
               drLen: String((prev.deletedReceiptIds || []).length),
               deLen: String((prev.deletedExpenseIds || []).length),
               pTs: String(Number(prev.profitShareUpdatedAt || 0)),
+              pSig: String(prev.profitShareSig || ''),
               wTs: String(Number(prev.profitShareWithdrawalsUpdatedAt || 0)),
               wLen: String((prev.profitShareWithdrawals || []).length),
               lLen: String((prev.auditLogs || []).length),
@@ -1471,6 +1526,13 @@ export default function App() {
             headers: { Authorization: `Bearer ${authToken}` },
           });
           if (res.status === 401) {
+            if (authToken === tokenRef.current) {
+              writeStoredAuthToken('');
+              tokenRef.current = '';
+              setToken('');
+              setData(null);
+              notify('Sesi Anda berakhir atau akun dinonaktifkan. Silakan masuk kembali.', 'error');
+            }
             return;
           }
           if (!res.ok) {
@@ -1480,6 +1542,7 @@ export default function App() {
           const raw = (await res.json()) as BootstrapData | { unchanged?: boolean };
           if (!tokenRef.current || tokenRef.current !== authToken) return;
           if ('unchanged' in raw && raw.unchanged) {
+            resolvedVersion = computeDataVer(prev);
             setLastServerSyncAt(formatNowTime());
             if (showToast) {
               const isSrv = Boolean(
@@ -1494,6 +1557,7 @@ export default function App() {
             return;
           }
           const snap = raw as BootstrapData;
+          resolvedVersion = computeDataVer(snap);
           const nextIsExec = Boolean(
             snap.user &&
               (snap.user.isServerAccount ||
@@ -1505,12 +1569,14 @@ export default function App() {
           const settingsChanged =
             !prev ||
             Number(snap.settingsUpdatedAt || 0) !== Number(prev.settingsUpdatedAt || 0) ||
+            String(snap.settingsSig || '') !== String(prev.settingsSig || '') ||
             snap.settings.companyName !== prev.settings.companyName ||
             snap.settings.tagline !== prev.settings.tagline ||
             snap.settings.logo !== prev.settings.logo;
           const employeesChanged =
             !prev ||
             Number(snap.employeesUpdatedAt || 0) !== Number(prev.employeesUpdatedAt || 0) ||
+            String(snap.employeesSig || '') !== String(prev.employeesSig || '') ||
             snap.employees.length !== prev.employees.length;
           const recordsChanged =
             !prev ||
@@ -1526,6 +1592,7 @@ export default function App() {
             nextIsExec &&
             (!prev ||
               Number(snap.profitShareUpdatedAt || 0) !== Number(prev.profitShareUpdatedAt || 0) ||
+              String(snap.profitShareSig || '') !== String(prev.profitShareSig || '') ||
               Number(snap.profitShareWithdrawalsUpdatedAt || 0) !==
                 Number(prev.profitShareWithdrawalsUpdatedAt || 0) ||
               (snap.profitShareWithdrawals || []).length !==
@@ -1581,6 +1648,7 @@ export default function App() {
                       logo: snap.settings.logo,
                       needsSetup: false,
                       settingsUpdatedAt: Number(snap.settingsUpdatedAt || 0),
+                      dataVersion: resolvedVersion,
                     }
                   : curr
               );
@@ -1614,6 +1682,7 @@ export default function App() {
       } finally {
         syncSnapshotInFlightRef.current = null;
       }
+      return resolvedVersion;
     },
     [notify, syncWithCloud]
   );
@@ -1686,8 +1755,9 @@ export default function App() {
         void syncFromServer(false);
       }
     };
-    const intervalId = window.setInterval(poll, 3_000);
+    const intervalId = window.setInterval(poll, 1_500);
     window.addEventListener('focus', poll);
+    window.addEventListener('online', poll);
     document.addEventListener('visibilitychange', poll);
     return () => {
       disposed = true;
@@ -1695,6 +1765,7 @@ export default function App() {
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
       window.clearInterval(intervalId);
       window.removeEventListener('focus', poll);
+      window.removeEventListener('online', poll);
       document.removeEventListener('visibilitychange', poll);
     };
   }, [hasActiveUser, syncFromServer]);
@@ -2058,8 +2129,12 @@ export default function App() {
         void upsertEmployeeInCloud(savedEmp, empTs).catch(() => {});
       }
       void refreshAuditLogs();
+      void syncFromServer(false);
+      const isReadyAutoSync = savedEmp.status === 'Aktif' && savedEmp.hasPassword;
       notify(
-        payload.id
+        isReadyAutoSync
+          ? `Data ${savedEmp.name} disimpan — status Siap login & link otomatis tersinkron.`
+          : payload.id
           ? `Data ${savedEmp.name} berhasil diperbarui & tersimpan permanen.`
           : `${savedEmp.name} berhasil ditambahkan & tersimpan permanen.`
       );
@@ -3002,6 +3077,15 @@ export default function App() {
               isDirector={isDirector}
               isServer={isServer}
               shareUrl={publicInfo?.shareUrl}
+              syncVersion={Math.max(
+                Number(data.settingsUpdatedAt || 0),
+                Number(data.employeesUpdatedAt || 0),
+                Number(data.recordsUpdatedAt || 0),
+                Number(data.profitShareUpdatedAt || 0),
+                Number(data.profitShareWithdrawalsUpdatedAt || 0),
+                Number(publicInfo?.dataVersion || 0)
+              )}
+              onSyncBeforeCopy={() => syncFromServer(false)}
               onNotify={notify}
               onLogShare={(detail) => logAuditEvent('Bagikan Link Akses', detail)}
               onOpenEmployeeModal={(emp) => setEmployeeModal({ open: true, employee: emp })}

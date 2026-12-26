@@ -148,6 +148,7 @@ export interface PublicInfo {
   needsSetup: boolean;
   defaultServerEmail: string;
   settingsUpdatedAt?: number;
+  dataVersion?: number;
   shareUrl?: string;
 }
 
@@ -186,8 +187,10 @@ export interface BootstrapData {
   user: Employee;
   settings: CompanySettings;
   settingsUpdatedAt?: number;
+  settingsSig?: string;
   employees: Employee[];
   employeesUpdatedAt?: number;
+  employeesSig?: string;
   deletedEmployeeIds?: string[];
   orders: Order[];
   receipts: Receipt[];
@@ -202,6 +205,7 @@ export interface BootstrapData {
   usedReceiptNumbers?: string[];
   profitShare?: ProfitShareConfig;
   profitShareUpdatedAt?: number;
+  profitShareSig?: string;
   profitShareWithdrawals?: ProfitShareWithdrawal[];
   profitShareWithdrawalsUpdatedAt?: number;
   deletedProfitShareWithdrawalIds?: string[];

@@ -99,12 +99,33 @@ export function getCompanyShareUrl(preferred?: string): string {
   return '';
 }
 
-export function buildEmployeeShareLink(baseUrl: string, email: string): string {
+export function buildMainShareLink(baseUrl: string, syncVersion?: number): string {
+  const origin = getCompanyShareUrl(baseUrl);
+  if (!origin) return '';
+  const params = new URLSearchParams({ sync: '1' });
+  if (syncVersion && Number.isFinite(syncVersion) && syncVersion > 0) {
+    params.set('v', String(Math.round(syncVersion)));
+  }
+  return `${origin}/?${params.toString()}`;
+}
+
+export function buildEmployeeShareLink(
+  baseUrl: string,
+  email: string,
+  syncVersion?: number
+): string {
   const origin = getCompanyShareUrl(baseUrl);
   if (!origin) return '';
   const cleanEmail = String(email || '').trim().toLowerCase();
-  if (!cleanEmail) return origin;
-  return `${origin}/?email=${encodeURIComponent(cleanEmail)}`;
+  const params = new URLSearchParams();
+  if (cleanEmail) {
+    params.set('email', cleanEmail);
+  }
+  params.set('sync', '1');
+  if (syncVersion && Number.isFinite(syncVersion) && syncVersion > 0) {
+    params.set('v', String(Math.round(syncVersion)));
+  }
+  return `${origin}/?${params.toString()}`;
 }
 
 export function formatPhoneForWhatsApp(phone?: string): string {

@@ -17,6 +17,7 @@ import {
 import { CompanySettings, Employee, UserRole } from '../types';
 import {
   buildEmployeeShareLink,
+  buildMainShareLink,
   formatPhoneForWhatsApp,
   getCompanyShareUrl,
 } from '../utils/format';
@@ -35,6 +36,8 @@ interface EmployeesViewProps {
   isDirector: boolean;
   isServer: boolean;
   shareUrl?: string;
+  syncVersion?: number;
+  onSyncBeforeCopy?: () => Promise<number | void>;
   onNotify?: (message: string, type?: 'success' | 'error') => void;
   onLogShare?: (detail: string) => void;
   onOpenEmployeeModal: (emp?: Employee) => void;
@@ -50,6 +53,8 @@ export default function EmployeesView({
   isDirector,
   isServer,
   shareUrl,
+  syncVersion,
+  onSyncBeforeCopy,
   onNotify,
   onLogShare,
   onOpenEmployeeModal,
@@ -57,6 +62,10 @@ export default function EmployeesView({
 }: EmployeesViewProps) {
   const [copiedKey, setCopiedKey] = useState<string>('');
   const resolvedShareUrl = useMemo(() => getCompanyShareUrl(shareUrl), [shareUrl]);
+  const resolvedMainLink = useMemo(
+    () => buildMainShareLink(resolvedShareUrl, syncVersion),
+    [resolvedShareUrl, syncVersion]
+  );
 
   // Strictly separate Server Account(s) from the Company Organizational Structure
   const serverAccounts = useMemo(
@@ -105,31 +114,55 @@ export default function EmployeesView({
     }
   };
 
-  const buildPersonalInviteMessage = (emp: Employee) => {
-    const personalLink = buildEmployeeShareLink(resolvedShareUrl, emp.email);
+  const buildPersonalInviteMessage = (emp: Employee, version = syncVersion) => {
+    const personalLink = buildEmployeeShareLink(resolvedShareUrl, emp.email, version);
     return [
       `Halo ${emp.name} (${emp.position}),`,
-      `Berikut tautan resmi Sistem Manajemen ${settings.companyName}:`,
+      `Berikut tautan resmi (sinkron otomatis) Sistem Manajemen ${settings.companyName}:`,
       personalLink,
       `Email login: ${emp.email}`,
       emp.hasPassword
-        ? 'Silakan buka tautan di atas dan masuk dengan kata sandi akun Anda.'
+        ? 'Silakan buka tautan di atas dan masuk dengan kata sandi akun Anda. Data akan otomatis tersinkron ke versi terbaru.'
         : 'Jika kata sandi belum diberikan, silakan hubungi Akun Server atau Direksi.',
     ].join('\n');
   };
 
-  const buildBroadcastMessage = () => {
+  const buildBroadcastMessage = (version = syncVersion) => {
+    const mainLink = buildMainShareLink(resolvedShareUrl, version);
     const lines = [
       `Akses Resmi Sistem Manajemen ${settings.companyName}`,
-      `Link Utama: ${resolvedShareUrl}`,
+      `Link Utama (Auto-Sync): ${mainLink}`,
       '',
-      'Tautan Login Personal Karyawan:',
+      'Tautan Login Personal Karyawan (Otomatis Sinkron Data Terbaru):',
       ...activeCompanyMembers.map(
         (m, idx) =>
-          `${idx + 1}. ${m.name} (${m.role}) — ${m.email}\n   ${buildEmployeeShareLink(resolvedShareUrl, m.email)}`
+          `${idx + 1}. ${m.name} (${m.role}${m.hasPassword ? ' · Siap login' : ''}) — ${m.email}\n   ${buildEmployeeShareLink(resolvedShareUrl, m.email, version)}`
       ),
     ];
     return lines.join('\n');
+  };
+
+  const copySyncedLink = (
+    buildText: (latestVersion?: number) => string,
+    key: string,
+    successMsg: string,
+    auditDetail: string
+  ) => {
+    const initialVersion = syncVersion || 0;
+    // Copy immediately inside the click gesture for fast response & reliable clipboard access
+    void copyText(buildText(initialVersion), key, successMsg, auditDetail);
+    if (onSyncBeforeCopy) {
+      void onSyncBeforeCopy()
+        .then((syncedV) => {
+          if (typeof syncedV === 'number' && syncedV > initialVersion) {
+            const refreshedText = buildText(syncedV);
+            if (navigator.clipboard?.writeText) {
+              void navigator.clipboard.writeText(refreshedText).catch(() => {});
+            }
+          }
+        })
+        .catch(() => {});
+    }
   };
 
   const filteredCompanyMembers = useMemo(() => {
@@ -323,11 +356,11 @@ export default function EmployeesView({
             <button
               type="button"
               onClick={() =>
-                void copyText(
-                  resolvedShareUrl,
+                void copySyncedLink(
+                  (v) => buildMainShareLink(resolvedShareUrl, v),
                   'main-link',
-                  'Link utama website perusahaan berhasil disalin.',
-                  `Menyalin link utama website perusahaan (${resolvedShareUrl}).`
+                  'Link utama (auto-sync data terbaru) berhasil disalin.',
+                  `Menyalin link utama auto-sync website perusahaan (${resolvedMainLink}).`
                 )
               }
               className="px-3 py-2 rounded-xl bg-[#04244F] hover:bg-[#0B3B73] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
@@ -342,11 +375,11 @@ export default function EmployeesView({
             <button
               type="button"
               onClick={() =>
-                void copyText(
-                  buildBroadcastMessage(),
+                void copySyncedLink(
+                  (v) => buildBroadcastMessage(v),
                   'all-invite',
-                  'Daftar tautan login untuk seluruh karyawan berhasil disalin.',
-                  `Menyalin undangan akses untuk ${activeCompanyMembers.length} karyawan aktif.`
+                  'Daftar tautan login auto-sync untuk seluruh karyawan berhasil disalin.',
+                  `Menyalin undangan akses auto-sync untuk ${activeCompanyMembers.length} karyawan aktif.`
                 )
               }
               className="px-3 py-2 rounded-xl bg-[#E6F7FA] hover:bg-[#CCEBF2] text-[#04244F] border border-[#B2E6F0] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
@@ -363,7 +396,7 @@ export default function EmployeesView({
               target="_blank"
               rel="noopener noreferrer"
               onClick={() =>
-                onLogShare?.(`Membagikan tautan akses seluruh karyawan via WhatsApp (${activeCompanyMembers.length} orang).`)
+                onLogShare?.(`Membagikan tautan akses auto-sync seluruh karyawan via WhatsApp (${activeCompanyMembers.length} orang).`)
               }
               className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
@@ -378,7 +411,7 @@ export default function EmployeesView({
           <input
             type="text"
             readOnly
-            value={resolvedShareUrl}
+            value={resolvedMainLink}
             aria-label="Link Website Perusahaan"
             className="w-full bg-transparent font-mono text-xs text-[#04244F] focus:outline-none select-all"
           />
@@ -458,13 +491,16 @@ export default function EmployeesView({
                       }`}
                     >
                       {' · '}
-                      {emp.hasPassword ? 'Siap login' : 'Perlu atur sandi'}
+                      {emp.hasPassword
+                        ? emp.status === 'Aktif'
+                          ? 'Siap login · Auto-sync'
+                          : 'Siap login'
+                        : 'Perlu atur sandi'}
                     </span>
                   </td>
                   <td className="py-3 px-4 text-right whitespace-nowrap">
                     <div className="inline-flex items-center gap-1.5">
                       {emp.status === 'Aktif' && (() => {
-                        const personalLink = buildEmployeeShareLink(resolvedShareUrl, emp.email);
                         const waNumber = formatPhoneForWhatsApp(emp.phone);
                         const inviteMsg = buildPersonalInviteMessage(emp);
                         const waHref = waNumber
@@ -479,14 +515,16 @@ export default function EmployeesView({
                             <button
                               type="button"
                               onClick={() =>
-                                void copyText(
-                                  personalLink,
+                                void copySyncedLink(
+                                  (v) => buildEmployeeShareLink(resolvedShareUrl, emp.email, v),
                                   copyKey,
-                                  `Link login personal ${emp.name} berhasil disalin.`,
-                                  `Menyalin link akses personal untuk ${emp.name} (${emp.email}).`
+                                  emp.hasPassword
+                                    ? `Link login ${emp.name} (siap login & auto-sync) berhasil disalin.`
+                                    : `Link login personal ${emp.name} (auto-sync) berhasil disalin.`,
+                                  `Menyalin link akses auto-sync untuk ${emp.name} (${emp.email}).`
                                 )
                               }
-                              title={`Salin link login untuk ${emp.name}`}
+                              title={`Salin link login auto-sync untuk ${emp.name}`}
                               className="p-1.5 rounded-lg bg-[#E6F7FA] hover:bg-[#CCEBF2] text-[#007D94] cursor-pointer transition-colors"
                             >
                               {copiedKey === copyKey ? (
@@ -500,9 +538,10 @@ export default function EmployeesView({
                               target="_blank"
                               rel="noopener noreferrer"
                               title={`Kirim link via WhatsApp ke ${emp.name}`}
-                              onClick={() =>
-                                onLogShare?.(`Mengirim link akses ke ${emp.name} (${emp.email}) via WhatsApp.`)
-                              }
+                              onClick={() => {
+                                if (onSyncBeforeCopy) void onSyncBeforeCopy();
+                                onLogShare?.(`Mengirim link akses ke ${emp.name} (${emp.email}) via WhatsApp.`);
+                              }}
                               className="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition-colors"
                             >
                               <MessageCircle className="w-3.5 h-3.5" />
@@ -510,9 +549,10 @@ export default function EmployeesView({
                             <a
                               href={mailHref}
                               title={`Kirim link via Email ke ${emp.email}`}
-                              onClick={() =>
-                                onLogShare?.(`Mengirim link akses ke ${emp.name} (${emp.email}) via Email.`)
-                              }
+                              onClick={() => {
+                                if (onSyncBeforeCopy) void onSyncBeforeCopy();
+                                onLogShare?.(`Mengirim link akses ke ${emp.name} (${emp.email}) via Email.`);
+                              }}
                               className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
                             >
                               <Mail className="w-3.5 h-3.5" />

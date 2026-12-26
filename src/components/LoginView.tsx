@@ -39,6 +39,14 @@ export default function LoginView({ publicInfo, onAuthenticated }: LoginViewProp
       return '';
     }
   });
+  const [autoSyncRequested] = useState<boolean>(() => {
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      return qs.get('sync') === '1' || qs.has('v');
+    } catch {
+      return false;
+    }
+  });
 
   const [name, setName] = useState('Server Terpusat');
   const [email, setEmail] = useState(
@@ -433,7 +441,11 @@ export default function LoginView({ publicInfo, onAuthenticated }: LoginViewProp
                 {isSetup
                   ? 'Langkah satu kali sebelum sistem digunakan oleh seluruh tim.'
                   : invitedEmail
-                  ? 'Email perusahaan Anda telah terisi dari tautan undangan. Masukkan kata sandi untuk masuk.'
+                  ? autoSyncRequested
+                    ? 'Email perusahaan Anda telah terisi & data akan otomatis tersinkron ke versi terbaru saat masuk.'
+                    : 'Email perusahaan Anda telah terisi dari tautan undangan. Masukkan kata sandi untuk masuk.'
+                  : autoSyncRequested
+                  ? 'Masuk untuk langsung menyinkronkan data terbaru perusahaan secara otomatis.'
                   : 'Gunakan email perusahaan dan kata sandi yang terdaftar.'}
               </p>
             </div>
