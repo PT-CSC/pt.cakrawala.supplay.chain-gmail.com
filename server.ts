@@ -2163,7 +2163,7 @@ async function startServer() {
     const db = readDB();
     const serverEmp = db.employees.find((e) => e.isServerAccount) || db.employees[0];
     const needsSetup = !ENV_ADMIN_PASSWORD && !db.adminClaimed && !serverEmp?.password;
-    const envShare = (process.env.SHARED_APP_URL || process.env.APP_URL || '').trim().replace(/\/+$/, '');
+    const envShare = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
     let shareUrl = '';
     if (envShare && /^https?:\/\//i.test(envShare)) {
       shareUrl = envShare.replace('://ais-dev-', '://ais-pre-');
